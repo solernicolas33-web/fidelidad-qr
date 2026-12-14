@@ -8,11 +8,11 @@ description: Ciclo de vida de los QR dinámicos de un solo uso con vencimiento d
 ## Dos propósitos
 | | `stamp` (sumar sello) | `redeem` (canjear premio) |
 |---|---|---|
-| Emite | `empleado` o `dueño` del local | `cliente` dueño de una tarjeta completa |
+| Emite | `staff` u `owner` del local | cliente dueño de una tarjeta completa |
 | Muestra | pantalla del mostrador | celular del cliente |
-| Consume | `cliente` autenticado | `empleado` o `dueño` del mismo local |
+| Consume | cliente autenticado | `staff` u `owner` del mismo local |
 | Atado a | local y emisor | local y tarjeta |
-| Efecto | +1 sello en la tarjeta de quien escanea | descuenta los sellos del premio |
+| Efecto | +1 sello en la tarjeta de quien escanea | descuenta la meta de la tarjeta (`stamps_target`) |
 
 El propósito queda fijado al emitir y se comprueba al consumir.
 
@@ -24,21 +24,18 @@ El propósito queda fijado al emitir y se comprueba al consumir.
 - Un solo token vigente por emisor en `stamp` y por tarjeta en `redeem`: emitir otro invalida el anterior.
 
 ## Consumo atómico
-Una función, una transacción: marcar como usado y escribir en `ledger`.
+Una función (`private.consume_qr_token`), una transacción: validar, marcar como usado, escribir en `ledger` y actualizar `cards`.
 
 ```sql
-update public.qr_tokens
-   set used_at = now(), used_by = (select auth.uid())
- where token_hash = v_hash
-   and purpose = 'stamp'
-   and used_at is null
-   and revoked_at is null
-   and expires_at > now()
-returning business_id, issued_by into v_business, v_issuer;
+select t.* into v_token
+from public.qr_tokens t
+where t.token_hash = extensions.digest(p_raw_token, 'sha256')
+for update;
 ```
 
-Prohibido comprobar con un `select` y escribir después: dos escaneos simultáneos pasarían.
-
+- Prohibido comprobar con un `select` sin `for update` y escribir después: dos escaneos simultáneos pasarían.
+- El vencimiento se compara con `clock_timestamp()`; `now()` no avanza mientras se espera el bloqueo.
+- Orden de bloqueo: siempre token y después tarjeta.
 - El local sale del token, no de un parámetro del navegador.
 - `stamp`: la tarjeta es la de `auth.uid()` en ese local; el cliente no la elige.
 - `redeem`: comprobá que quien valida tenga rol en el local del token **antes** de consumirlo; bloqueá la tarjeta (`for update`) y comprobá el saldo.
@@ -56,7 +53,8 @@ Prohibido comprobar con un `select` y escribir después: dos escaneos simultáne
 - Cliente: escáner dentro de la app (`getUserMedia`, requiere HTTPS), con mensaje útil si se niega la cámara. Una lectura dispara un solo envío.
 - Emisor: cuenta regresiva basada en el `expires_at` del servidor, renovación cerca de los 50 s, y se detiene si la pantalla queda oculta. Sin conexión no se muestra un QR viejo.
 - El emisor se entera del consumo (Realtime o consulta periódica) a través de un canal que respete RLS.
-- Resultados: `ok`, `vencido`, `ya usado`, `no válido`. Un token de otro local responde `no válido`.
+- Estados de `consume_qr_token`: `ok`, `invalid`, `expired`, `already_used`, `self_issued`, `card_full`, `cooldown`, `not_enough_stamps`, `rate_limited`. Un canje de otro local responde `invalid`.
+- Estados de `issue_qr_token`: `ok`, `forbidden`, `invalid_purpose`, `not_enough_stamps`, `rate_limited`.
 
 ## Al terminar
 Seguí la skill `security-verification`.

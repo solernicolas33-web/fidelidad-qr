@@ -9,21 +9,22 @@ description: Reglas de aislamiento multi-tenant y RLS en Supabase para este proy
 En la misma migración:
 1. `business_id uuid not null` con clave foránea, si el dato pertenece a un local.
 2. `alter table ... enable row level security;`
-3. `grant` explícito de lo mínimo que cada rol de la API necesita.
+3. `revoke all` a `anon` y `authenticated`, y `grant` explícito de lo mínimo que cada rol necesita.
 4. Políticas separadas por operación, con `to authenticated`.
 5. Índice en las columnas que usan las políticas.
 
 Sin política no hay acceso: agregá solo lo que la matriz permite.
 
 ## Matriz
-| Recurso | cliente | empleado | dueño |
+| Recurso | cliente (`customer`) | empleado (`staff`) | dueño (`owner`) |
 |---|---|---|---|
+| `profiles` | lee y edita el propio | lee y edita el propio | lee y edita el propio |
 | `businesses` | lee los locales donde tiene tarjeta | lee el suyo | lee y edita el suyo |
 | `cards` | lee las propias | lee las de su local | lee las de su local |
-| `ledger` | lee lo propio | lee su local; escribe vía RPC | lee su local; anula con asiento compensatorio vía RPC |
-| `memberships` | nada | lee la propia | gestiona las de su local |
+| `ledger` | lee lo propio | lee su local; escribe vía RPC | lee su local; escribe vía RPC (anulaciones: pendiente) |
+| `memberships` | lee la propia | lee la propia | lee las de su local y quita `staff` (invitar: pendiente) |
 | `qr_tokens` | solo vía RPC | solo vía RPC | solo vía RPC |
-| `offers` | lee las de sus locales | lee las de su local | gestiona las de su local |
+| `offers` | lee las activas de su segmento | lee las de su local | gestiona las de su local |
 
 La vista pública de un local para el alta expone solo nombre y marca.
 
@@ -71,7 +72,7 @@ grant execute on function private.has_role(uuid, text[]) to authenticated;
 
 ## Storage
 - Ruta `{business_id}/logo` y `{business_id}/banner`.
-- Lectura pública de las imágenes de marca; subir, reemplazar y borrar solo el dueño de ese `business_id`.
+- Bucket `store-assets`, público por URL y sin política `select` para `anon`, que permitiría listar todo; subir, reemplazar y borrar solo el dueño de ese `business_id`.
 - El bucket limita tipo (`image/png`, `image/jpeg`, `image/webp`) y tamaño.
 
 ## Al terminar

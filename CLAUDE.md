@@ -20,14 +20,14 @@ El rol es **por local**: una persona puede ser cliente en uno y empleada en otro
 
 | Rol | Puede |
 |---|---|
-| `cliente` | Ver su tarjeta de cada local con la marca del local, escanear QR de sellos, mostrar su QR de canje. |
-| `empleado` | Generar el QR de sello y validar canjes, solo en su local. |
-| `dueño` | Configurar nombre, logo, banner, color, cantidad de sellos y premio; gestionar empleados; ver métricas; enviar ofertas. También puede hacer lo del empleado. |
+| cliente (`customer`) | Ver su tarjeta de cada local con la marca del local, escanear QR de sellos, mostrar su QR de canje. |
+| empleado (`staff`) | Generar el QR de sello y validar canjes, solo en su local. |
+| dueño (`owner`) | Configurar nombre, logo, banner, color, cantidad de sellos y premio; gestionar empleados; ver métricas; enviar ofertas. También puede hacer lo del empleado. |
 
-`empleado` y `dueño` salen de `memberships` (valores `empleado` y `dueno`). `cliente` es quien tiene una tarjeta.
+El rol sale de `memberships`, con un solo rol por usuario y local. La fila `customer` es informativa: lo que habilita a un cliente es su tarjeta, así que un empleado también puede tener una.
 
 ## Flujos
-1. **Alta del cliente:** login con Google; la tarjeta se crea para el par (usuario, local).
+1. **Alta del cliente:** login con Google; la tarjeta se crea para el par (usuario, local) con `join_business(slug)` desde un QR fijo que no da sellos, o con el primer sello.
 2. **Sumar sello:** el empleado genera un QR, el cliente lo escanea desde la app y la base registra el sello. La pantalla del empleado avisa que se usó.
 3. **Canjear premio:** el cliente con la tarjeta completa muestra su QR de canje, el empleado lo valida y los sellos se descuentan en la misma transacción.
 4. **Configurar local:** el dueño edita marca y programa; las pantallas del cliente lo reflejan.
@@ -37,9 +37,10 @@ Todo QR vence a los **60 segundos** y se usa **una sola vez**.
 ## Modelo de dominio
 | Tabla | Contenido |
 |---|---|
-| `businesses` | Local: nombre, slug, logo, banner, color, sellos requeridos, premio |
-| `memberships` | (usuario, local, rol) de empleados y dueños |
-| `cards` | Tarjeta de un cliente en un local |
+| `profiles` | Nombre, avatar y teléfono opcional; se crea al registrarse |
+| `businesses` | Local: nombre, slug, logo, banner, color, sellos requeridos, premio, espera entre sellos |
+| `memberships` | (usuario, local, rol) |
+| `cards` | Tarjeta de un cliente en un local, con su saldo y la meta del ciclo (`stamps_target`) |
 | `qr_tokens` | Hash del token, propósito, local, emisor, vencimiento, uso |
 | `ledger` | Historial *append-only* de sellos, canjes y anulaciones |
 | `offers` | Ofertas que envía el dueño |
@@ -49,7 +50,7 @@ El saldo de una tarjeta se deriva de `ledger`. Si se guarda en caché, solo lo a
 ## Invariantes de seguridad
 1. RLS activado en toda tabla expuesta, en la misma migración que la crea.
 2. Ningún dato de un local es visible o editable desde otro.
-3. El navegador nunca escribe directo en `ledger` ni en `qr_tokens`.
+3. El navegador nunca escribe directo en `cards`, `ledger` ni `qr_tokens`.
 4. La autorización se decide en la base. La UI y el proxy no son barreras suficientes.
 5. El rol nunca sale de `user_metadata` ni de un dato enviado por el navegador.
 6. La clave secreta solo se usa en el servidor.
@@ -82,13 +83,22 @@ El saldo de una tarjeta se deriva de `ledger`. Si se guarda en caché, solo lo a
 - Si toca UI: revisada a 360 px de ancho.
 - Lo que no se pudo ejecutar se informa como no verificado.
 
-Los comandos del proyecto se agregan acá cuando exista la app.
+## Comandos
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Compilación de producción, incluye chequeo de tipos |
+| `npm run lint` | ESLint |
+
+## Decisiones tomadas
+- **Tarjeta completa:** se rechaza el sello (`card_full`) sin consumir el QR hasta que se canjee.
+- **Cliente nuevo:** un QR fijo de alta que no da sellos. Un sello válido también crea la tarjeta.
+- **Cambio de sellos requeridos:** cada tarjeta conserva su meta hasta canjear; después toma la nueva.
 
 ## Decisiones abiertas
 Preguntá antes de implementar cualquiera de estas:
-- **Cliente nuevo:** el login puede tardar más que el QR. Propuesta: un QR fijo de alta que no dé sellos.
-- **Tarjeta completa:** propuesta: rechazar el sello sin consumir el QR hasta que se canjee.
-- **Cambio de sellos requeridos:** qué pasa con las tarjetas en curso.
 - **Ofertas:** email o push, y cómo da el cliente su consentimiento.
-- **Alta de locales e invitación de empleados.**
+- **Alta de locales e invitación de empleados.** Por ahora se cargan desde el SQL Editor.
+- **Anulaciones en `ledger`:** hoy solo hay `stamp` y `redeem`.
+- **Borrado de cuentas:** el historial impide borrar usuarios con movimientos; falta un proceso de anonimización.
 - **Canje:** hoy es solo QR; un código numérico alternativo necesitaría límites de intentos estrictos.
