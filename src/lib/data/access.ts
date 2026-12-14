@@ -4,14 +4,21 @@ import { notFound } from "next/navigation";
 
 import { requireUserId } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
+import { SLUG_PATTERN } from "@/lib/validation/slug";
 
-import type { BusinessSummary, CustomerCard, StaffMembership, StaffRole } from "./types";
+import type {
+  Business,
+  CustomerCard,
+  Offer,
+  StaffMembership,
+  StaffRole,
+  TeamMember,
+} from "./types";
 
 // RLS deja al personal ver filas de otras personas de su local (tarjetas, y al
 // dueño las membresías): por eso cada consulta filtra además por el usuario.
 
 const BUSINESS_COLUMNS = "id, slug, name, logo_url, primary_color";
-const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export async function getHubData() {
   const userId = await requireUserId();
@@ -53,9 +60,11 @@ async function findBusiness(slug: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("businesses")
-    .select(`${BUSINESS_COLUMNS}, banner_url, reward_description`)
+    .select(
+      `${BUSINESS_COLUMNS}, banner_url, reward_description, stamps_required, stamp_cooldown_minutes`,
+    )
     .eq("slug", slug)
-    .maybeSingle<BusinessSummary & { banner_url: string | null; reward_description: string }>();
+    .maybeSingle<Business>();
 
   if (error) throw new Error(`No se pudo cargar el local (${error.code}).`);
   if (!data) notFound();
@@ -81,20 +90,54 @@ export async function requireStaffAccess(slug: string, allowed: readonly StaffRo
   return { business };
 }
 
-/** Tarjeta propia del usuario en el local; si no tiene, 404. */
+/** Tarjeta propia del usuario en el local, con sus ofertas; si no tiene, 404. */
 export async function requireOwnCard(slug: string) {
   const userId = await requireUserId();
   const { supabase, business } = await findBusiness(slug);
 
-  const { data, error } = await supabase
+  const { data: card, error } = await supabase
     .from("cards")
-    .select("current_stamps, stamps_target")
+    .select("current_stamps, stamps_target, total_redeemed")
     .eq("business_id", business.id)
     .eq("customer_id", userId)
-    .maybeSingle<{ current_stamps: number; stamps_target: number }>();
+    .maybeSingle<{ current_stamps: number; stamps_target: number; total_redeemed: number }>();
 
   if (error) throw new Error(`No se pudo cargar la tarjeta (${error.code}).`);
-  if (!data) notFound();
+  if (!card) notFound();
 
-  return { business, card: data };
+  // El personal ve todas las ofertas por RLS: acá se filtran como cliente.
+  const segment = card.current_stamps >= card.stamps_target ? "reward_ready" : "in_progress";
+  const offers = await supabase
+    .from("offers")
+    .select("id, title, body, target_segment, active")
+    .eq("business_id", business.id)
+    .eq("active", true)
+    .in("target_segment", ["all", segment])
+    .order("created_at", { ascending: false })
+    .overrideTypes<Offer[], { merge: false }>();
+
+  if (offers.error) throw new Error(`No se pudieron cargar las ofertas (${offers.error.code}).`);
+
+  return { business, card, offers: offers.data ?? [] };
+}
+
+/** Datos del panel del dueño: local, equipo y ofertas. */
+export async function getOwnerData(slug: string) {
+  const { business } = await requireStaffAccess(slug, ["owner"]);
+  const supabase = await createClient();
+
+  const [team, offers] = await Promise.all([
+    supabase.rpc("list_team", { p_business_id: business.id }),
+    supabase
+      .from("offers")
+      .select("id, title, body, target_segment, active")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .overrideTypes<Offer[], { merge: false }>(),
+  ]);
+
+  const error = team.error ?? offers.error;
+  if (error) throw new Error(`No se pudo cargar el panel (${error.code}).`);
+
+  return { business, team: (team.data ?? []) as TeamMember[], offers: offers.data ?? [] };
 }

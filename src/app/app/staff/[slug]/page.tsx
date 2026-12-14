@@ -4,6 +4,8 @@ import { BusinessScreen } from "@/components/business-screen";
 import { Loading } from "@/components/loading";
 import { requireStaffAccess } from "@/lib/data/access";
 
+import { StaffConsole } from "./staff-console";
+
 export default function StaffPage({ params }: PageProps<"/app/staff/[slug]">) {
   return (
     <Suspense fallback={<Loading />}>
@@ -18,8 +20,7 @@ async function StaffView({ params }: Pick<PageProps<"/app/staff/[slug]">, "param
 
   return (
     <BusinessScreen business={business} eyebrow="Mostrador">
-      <p className="text-muted">Acá vas a generar el QR de sello y validar canjes.</p>
-      <p className="mt-2 font-medium">Disponible próximamente.</p>
+      <StaffConsole businessId={business.id} reward={business.reward_description} />
     </BusinessScreen>
   );
 }

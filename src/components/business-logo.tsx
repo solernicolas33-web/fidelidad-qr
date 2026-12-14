@@ -1,13 +1,8 @@
 import Image from "next/image";
 
+import { isStoreAsset } from "@/lib/assets";
 import { brandStyle } from "@/lib/theme";
 import type { BusinessSummary } from "@/lib/data/types";
-
-/** Solo se optimizan imágenes del Storage propio, en la carpeta de ese local. */
-function isStoreAsset(url: string, businessId: string) {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
-  return url.startsWith(`${base}/storage/v1/object/public/store-assets/${businessId}/`);
-}
 
 export function BusinessLogo({ business }: { business: BusinessSummary }) {
   return (

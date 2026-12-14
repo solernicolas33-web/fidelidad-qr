@@ -12,6 +12,21 @@ function relativeLuminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function contrast(a: number, b: number) {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Contraste del texto que se usa sobre la marca (blanco o negro). */
+export function textContrast(color: string) {
+  const luminance = relativeLuminance(color);
+  return Math.max(contrast(luminance, 1), contrast(luminance, 0));
+}
+
+/** Contraste de la marca contra la superficie clara de las tarjetas. */
+export function surfaceContrast(color: string) {
+  return contrast(relativeLuminance(color), 1);
+}
+
 /**
  * Variables CSS de la marca de un local. El texto sobre la marca es blanco o
  * negro, el de mayor contraste: con cualquier color supera 4.5:1.
@@ -19,11 +34,9 @@ function relativeLuminance(hex: string) {
 export function brandStyle(color: string): CSSProperties {
   const brand = HEX_PATTERN.test(color) ? color : FALLBACK_BRAND;
   const luminance = relativeLuminance(brand);
-  const whiteContrast = 1.05 / (luminance + 0.05);
-  const blackContrast = (luminance + 0.05) / 0.05;
 
   return {
     "--brand": brand,
-    "--on-brand": whiteContrast >= blackContrast ? "#ffffff" : "#000000",
+    "--on-brand": contrast(luminance, 1) >= contrast(luminance, 0) ? "#ffffff" : "#000000",
   } as CSSProperties;
 }

@@ -1,0 +1,163 @@
+"use server";
+
+import { refresh } from "next/cache";
+
+import { requireUserId } from "@/lib/auth/user";
+import { STORE_BUCKET } from "@/lib/assets";
+import { inspectImage, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE } from "@/lib/images/inspect";
+import { createClient } from "@/lib/supabase/server";
+import { parseBusiness, parseOffer, UUID } from "@/lib/validation/business";
+
+export type FormState = { ok: boolean; message: string } | null;
+
+// Cada acción es un endpoint público: valida identidad, rol y entrada por su
+// cuenta. RLS y las políticas de Storage lo vuelven a comprobar en la base.
+
+const fail = (message: string): FormState => ({ ok: false, message });
+const done = (message: string): FormState => {
+  refresh();
+  return { ok: true, message };
+};
+const DENIED = "No tenés permiso para cambiar este local.";
+
+async function ownerClient(businessId: string) {
+  if (typeof businessId !== "string" || !UUID.test(businessId)) return null;
+
+  const userId = await requireUserId();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("memberships")
+    .select("role")
+    .eq("business_id", businessId)
+    .eq("user_id", userId)
+    .maybeSingle<{ role: string }>();
+
+  return data?.role === "owner" ? supabase : null;
+}
+
+export async function updateBusiness(
+  businessId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return fail(DENIED);
+
+  const input = parseBusiness(formData);
+  if (!input.data) return fail(input.error);
+
+  const { data, error } = await supabase
+    .from("businesses")
+    .update(input.data)
+    .eq("id", businessId)
+    .select("id");
+
+  if (error || !data?.length) return fail("No se pudieron guardar los cambios.");
+  return done("Cambios guardados.");
+}
+
+export async function uploadImage(
+  businessId: string,
+  kind: "logo" | "banner",
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase || (kind !== "logo" && kind !== "banner")) return fail(DENIED);
+
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return fail("Elegí una imagen.");
+  if (file.size > MAX_IMAGE_BYTES) return fail("La imagen no puede pesar más de 2 MB.");
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const image = inspectImage(bytes);
+  if (!image) return fail("Solo se aceptan imágenes PNG, JPEG o WebP.");
+  if (image.width > MAX_IMAGE_SIDE || image.height > MAX_IMAGE_SIDE) {
+    return fail(`La imagen no puede superar ${MAX_IMAGE_SIDE} píxeles por lado.`);
+  }
+
+  // Nombre nuevo en cada subida, para que no quede la anterior en caché.
+  const name = `${kind}-${crypto.randomUUID()}.${image.extension}`;
+  const bucket = supabase.storage.from(STORE_BUCKET);
+  const path = `${businessId}/${name}`;
+  const upload = await bucket.upload(path, bytes, {
+    contentType: image.type,
+    cacheControl: "31536000",
+  });
+  if (upload.error) return fail("No se pudo subir la imagen.");
+
+  const url = bucket.getPublicUrl(path).data.publicUrl;
+  const { data, error } = await supabase
+    .from("businesses")
+    .update(kind === "logo" ? { logo_url: url } : { banner_url: url })
+    .eq("id", businessId)
+    .select("id");
+
+  if (error || !data?.length) {
+    await bucket.remove([path]);
+    return fail("No se pudo guardar la imagen.");
+  }
+
+  // Las anteriores ya no se usan. Si falla el borrado, solo quedan huérfanas.
+  const { data: files } = await bucket.list(businessId);
+  const old = (files ?? [])
+    .filter((entry) => entry.name.startsWith(`${kind}-`) && entry.name !== name)
+    .map((entry) => `${businessId}/${entry.name}`);
+  if (old.length) await bucket.remove(old);
+
+  return done(kind === "logo" ? "Logo actualizado." : "Banner actualizado.");
+}
+
+export async function removeStaff(businessId: string, membershipId: string): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase || !UUID.test(membershipId)) return fail(DENIED);
+
+  const { data, error } = await supabase
+    .from("memberships")
+    .delete()
+    .eq("id", membershipId)
+    .eq("business_id", businessId)
+    .eq("role", "staff")
+    .select("id");
+
+  if (error || !data?.length) return fail("No se pudo quitar a esta persona.");
+  return done("Ya no forma parte del equipo.");
+}
+
+export async function createOffer(
+  businessId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return fail(DENIED);
+
+  const input = parseOffer(formData);
+  if (!input.data) return fail(input.error);
+
+  const { error } = await supabase
+    .from("offers")
+    .insert({ business_id: businessId, ...input.data });
+
+  if (error) return fail("No se pudo crear la oferta.");
+  return done("Oferta publicada.");
+}
+
+export async function setOfferActive(
+  businessId: string,
+  offerId: string,
+  active: boolean,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase || !UUID.test(offerId)) return fail(DENIED);
+
+  const { data, error } = await supabase
+    .from("offers")
+    .update({ active: active === true })
+    .eq("id", offerId)
+    .eq("business_id", businessId)
+    .select("id");
+
+  if (error || !data?.length) return fail("No se pudo cambiar la oferta.");
+  return done(active ? "Oferta activada." : "Oferta pausada.");
+}

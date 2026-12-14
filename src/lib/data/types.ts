@@ -19,3 +19,27 @@ export type CustomerCard = {
   stamps_target: number;
   business: BusinessSummary & { reward_description: string };
 };
+
+export type Business = BusinessSummary & {
+  banner_url: string | null;
+  reward_description: string;
+  stamps_required: number;
+  stamp_cooldown_minutes: number;
+};
+
+export type OfferSegment = "all" | "in_progress" | "reward_ready";
+
+export type Offer = {
+  id: string;
+  title: string;
+  body: string;
+  target_segment: OfferSegment;
+  active: boolean;
+};
+
+export type TeamMember = {
+  membership_id: string;
+  user_id: string;
+  role: StaffRole;
+  full_name: string | null;
+};

@@ -56,5 +56,10 @@ for update;
 - Estados de `consume_qr_token`: `ok`, `invalid`, `expired`, `already_used`, `self_issued`, `card_full`, `cooldown`, `not_enough_stamps`, `rate_limited`. Un canje de otro local responde `invalid`.
 - Estados de `issue_qr_token`: `ok`, `forbidden`, `invalid_purpose`, `not_enough_stamps`, `rate_limited`.
 
+## RPC de las pantallas
+- `qr_token_status(token)`: solo para quien lo emitió; `pending`, `consumed`, `revoked`, `expired` o `not_found`. Las pantallas la consultan cada 2 s.
+- `redeem_qr_token(local, token)`: la usa el mostrador. Además de lo anterior devuelve `wrong_purpose`, para que un QR de sello nunca selle al empleado.
+- El navegador llama a las RPC de QR directo, sin Server Actions: así el token no pasa por los logs de Next.
+
 ## Al terminar
 Seguí la skill `security-verification`.

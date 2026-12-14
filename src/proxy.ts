@@ -56,7 +56,8 @@ export async function proxy(request: NextRequest) {
     return redirectTo(isAuthenticated ? "/app" : "/login");
   }
 
-  const isPrivate = pathname === "/app" || pathname.startsWith("/app/");
+  const isPrivate =
+    pathname === "/app" || pathname.startsWith("/app/") || pathname.startsWith("/join/");
   if (isPrivate && !isAuthenticated) {
     return redirectTo("/login", `${pathname}${search}`);
   }
@@ -67,6 +68,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/app/:path*",
+    "/join/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
