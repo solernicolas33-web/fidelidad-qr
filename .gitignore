@@ -1,0 +1,22 @@
+# Secretos: nunca se versionan
+.env*
+!.env.example
+
+# Dependencias y compilados
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Herramientas
+.vercel
+supabase/.temp/
+supabase/.branches/
+.claude/settings.local.json
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
