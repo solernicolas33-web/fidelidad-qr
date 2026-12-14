@@ -27,7 +27,7 @@ export async function createClient() {
           );
         } catch {
           // Los Server Components no pueden escribir cookies. La renovación de
-          // la sesión tiene que hacerse en `src/proxy.ts` (pendiente).
+          // la sesión la hace `src/proxy.ts`.
         }
       },
     },
