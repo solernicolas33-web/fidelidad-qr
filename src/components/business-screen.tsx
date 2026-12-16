@@ -29,6 +29,8 @@ export function BusinessScreen({
               alt=""
               fill
               sizes="(max-width: 448px) 100vw, 448px"
+              // Es lo primero que se ve: sin carga diferida.
+              loading="eager"
               className="object-cover"
             />
           </div>

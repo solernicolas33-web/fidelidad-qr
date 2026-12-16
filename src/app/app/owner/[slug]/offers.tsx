@@ -2,11 +2,11 @@
 
 import { startTransition, useActionState, useRef } from "react";
 
+import { FormStatus, guard, type FormState } from "@/components/form-status";
 import { field, secondaryButton } from "@/components/ui";
 import type { Offer, OfferSegment } from "@/lib/data/types";
 
-import { createOffer, setOfferActive, type FormState } from "./actions";
-import { FormStatus, guard } from "./form-status";
+import { createOffer, setOfferActive } from "./actions";
 
 const SEGMENT_LABELS: Record<OfferSegment, string> = {
   all: "Todos los clientes",

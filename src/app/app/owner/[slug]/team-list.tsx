@@ -2,11 +2,12 @@
 
 import { useActionState } from "react";
 
+import { FormStatus, guard } from "@/components/form-status";
 import { secondaryButton } from "@/components/ui";
 import type { TeamMember } from "@/lib/data/types";
 
 import { removeStaff } from "./actions";
-import { FormStatus, guard } from "./form-status";
+import { InviteLink } from "./invite-link";
 
 export function TeamList({ businessId, team }: { businessId: string; team: TeamMember[] }) {
   const [state, remove, pending] = useActionState(
@@ -46,7 +47,7 @@ export function TeamList({ businessId, team }: { businessId: string; team: TeamM
         })}
       </ul>
       <FormStatus state={state} />
-      <p className="text-sm text-muted">La invitación de empleados todavía no está disponible.</p>
+      <InviteLink businessId={businessId} />
     </div>
   );
 }

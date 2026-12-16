@@ -1,8 +1,8 @@
 import { unstable_rethrow } from "next/navigation";
 
-import type { FormState } from "./actions";
+export type FormState = { ok: boolean; message: string } | null;
 
-/** Un fallo de red no debe tirar abajo el panel. */
+/** Un fallo de red no debe tirar abajo la pantalla. */
 export async function guard(action: () => Promise<FormState>): Promise<FormState> {
   try {
     return await action();

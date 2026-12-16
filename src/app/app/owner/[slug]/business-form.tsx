@@ -2,13 +2,14 @@
 
 import { startTransition, useActionState, useState } from "react";
 
+import { BrandPreview } from "@/components/brand-preview";
+import { FormStatus, guard, type FormState } from "@/components/form-status";
 import { field, primaryButton } from "@/components/ui";
 import type { Business } from "@/lib/data/types";
-import { brandStyle, surfaceContrast, textContrast } from "@/lib/theme";
+import { brandStyle } from "@/lib/theme";
 import { HEX_COLOR } from "@/lib/validation/business";
 
-import { updateBusiness, type FormState } from "./actions";
-import { FormStatus, guard } from "./form-status";
+import { updateBusiness } from "./actions";
 
 export function BusinessForm({ business }: { business: Business }) {
   const [values, setValues] = useState({
@@ -43,30 +44,12 @@ export function BusinessForm({ business }: { business: Business }) {
         startTransition(() => dispatch(formData));
       }}
     >
-      <div style={brandStyle(color)} className="overflow-hidden rounded-2xl border border-line">
-        <div className="bg-brand p-4 text-on-brand">
-          <p className="text-xs">Vista previa</p>
-          <p className="text-xl font-bold break-words">{values.name || "Nombre del local"}</p>
-        </div>
-        <div className="bg-surface-raised p-4">
-          <p aria-hidden className="mb-2 flex gap-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span
-                key={i}
-                className={`size-7 rounded-full border-2 ${i < 3 ? "border-text/25 bg-brand" : "border-dashed border-line"}`}
-              />
-            ))}
-          </p>
-          <p className="text-sm break-words">
-            {values.stamps_required || "?"} sellos = {values.reward_description || "premio"}
-          </p>
-        </div>
-      </div>
-      <p className="text-sm text-muted">
-        ✓ Texto sobre tu color: contraste {textContrast(color).toFixed(1)}:1.
-        {surfaceContrast(color) < 1.5 &&
-          " ⚠ Es muy claro: los sellos se van a distinguir poco del fondo."}
-      </p>
+      <BrandPreview
+        color={color}
+        name={values.name}
+        stamps={values.stamps_required}
+        reward={values.reward_description}
+      />
 
       <label className="block">
         <span className="mb-1 block font-medium">Nombre</span>

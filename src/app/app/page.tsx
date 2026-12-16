@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { ContextLink } from "@/components/context-link";
 import { Loading } from "@/components/loading";
 import { SignOutButton } from "@/components/sign-out-button";
+import { primaryButton } from "@/components/ui";
 import { getHubData } from "@/lib/data/access";
 
 export const metadata: Metadata = { title: "Inicio · Fidelidad QR" };
@@ -48,8 +50,11 @@ async function Hub() {
             Para empezar tu primera tarjeta, pedí en el local su QR de alta o de sello.
           </p>
           <p className="mt-2 text-sm text-muted">
-            ¿Trabajás en un local? Pedile al dueño que te sume al equipo.
+            ¿Trabajás en un local? Pedile al dueño un enlace de invitación.
           </p>
+          <Link href="/app/new-business" className={`${primaryButton} mt-5`}>
+            Crear mi local
+          </Link>
         </section>
       )}
 
@@ -100,6 +105,15 @@ async function Hub() {
             </li>
           ))}
         </Section>
+      )}
+
+      {!isEmpty && (
+        <Link
+          href="/app/new-business"
+          className="mt-8 inline-flex min-h-11 items-center font-medium text-muted underline"
+        >
+          + Crear nuevo local
+        </Link>
       )}
     </main>
   );

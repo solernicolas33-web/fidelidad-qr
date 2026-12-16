@@ -2,13 +2,12 @@
 
 import { refresh } from "next/cache";
 
+import type { FormState } from "@/components/form-status";
 import { requireUserId } from "@/lib/auth/user";
 import { STORE_BUCKET } from "@/lib/assets";
 import { inspectImage, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE } from "@/lib/images/inspect";
 import { createClient } from "@/lib/supabase/server";
 import { parseBusiness, parseOffer, UUID } from "@/lib/validation/business";
-
-export type FormState = { ok: boolean; message: string } | null;
 
 // Cada acción es un endpoint público: valida identidad, rol y entrada por su
 // cuenta. RLS y las políticas de Storage lo vuelven a comprobar en la base.
@@ -160,4 +159,23 @@ export async function setOfferActive(
 
   if (error || !data?.length) return fail("No se pudo cambiar la oferta.");
   return done(active ? "Oferta activada." : "Oferta pausada.");
+}
+
+export type InviteResult =
+  | { ok: true; token: string; expiresAt: string }
+  | { ok: false; message: string };
+
+export async function createStaffInvite(businessId: string): Promise<InviteResult> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return { ok: false, message: DENIED };
+
+  const { data, error } = await supabase.rpc("create_staff_invite", {
+    p_business_id: businessId,
+  });
+  const row = (data as { status: string; token: string; expires_at: string }[] | null)?.[0];
+
+  if (error || row?.status !== "ok") {
+    return { ok: false, message: "No se pudo generar el enlace." };
+  }
+  return { ok: true, token: row.token, expiresAt: row.expires_at };
 }

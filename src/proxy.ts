@@ -57,7 +57,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const isPrivate =
-    pathname === "/app" || pathname.startsWith("/app/") || pathname.startsWith("/join/");
+    pathname === "/app" ||
+    pathname.startsWith("/app/") ||
+    pathname.startsWith("/join/") ||
+    pathname.startsWith("/invite/");
   if (isPrivate && !isAuthenticated) {
     return redirectTo("/login", `${pathname}${search}`);
   }
@@ -69,6 +72,7 @@ export const config = {
   matcher: [
     "/app/:path*",
     "/join/:path*",
+    "/invite/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

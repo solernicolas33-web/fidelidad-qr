@@ -3,12 +3,12 @@
 import Image from "next/image";
 import { useActionState, useState } from "react";
 
+import { FormStatus, guard, type FormState } from "@/components/form-status";
 import { field, secondaryButton } from "@/components/ui";
 import { isStoreAsset } from "@/lib/assets";
 import { MAX_IMAGE_BYTES } from "@/lib/images/inspect";
 
-import { uploadImage, type FormState } from "./actions";
-import { FormStatus, guard } from "./form-status";
+import { uploadImage } from "./actions";
 
 const TYPES = ["image/png", "image/jpeg", "image/webp"];
 
