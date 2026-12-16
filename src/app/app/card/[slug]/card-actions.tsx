@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { IssuedQr } from "@/components/qr/issued-qr";
 import { ResultBanner } from "@/components/qr/result-banner";
@@ -24,6 +24,22 @@ export function CardActions({ businessId, full }: { businessId: string; full: bo
   const [step, setStep] = useState<"idle" | "scanning" | "sending">("idle");
   const [result, setResult] = useState<QrResult | null>(null);
   const [elsewhere, setElsewhere] = useState(false);
+
+  // El cleanup también limpia, para que no reaparezca al volver a la pantalla.
+  useEffect(() => {
+    if (result?.tone !== "success") return;
+
+    const clear = () => {
+      setResult((current) => (current === result ? null : current));
+      setElsewhere(false);
+    };
+    const timeout = setTimeout(clear, 4000);
+
+    return () => {
+      clearTimeout(timeout);
+      clear();
+    };
+  }, [result]);
 
   async function consume(value: string): Promise<QrResult> {
     if (!isQrToken(value)) return NOT_OUR_QR;

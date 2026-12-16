@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { IssuedQr } from "@/components/qr/issued-qr";
 import { ResultBanner } from "@/components/qr/result-banner";
@@ -17,6 +17,25 @@ const MODES = [
 
 export function StaffConsole({ businessId, reward }: { businessId: string; reward: string }) {
   const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("stamp");
+  const [stampDone, setStampDone] = useState(false);
+  const [stampKey, setStampKey] = useState(0);
+
+  // La confirmación vive dentro de IssuedQr: cambiar su key lo devuelve al estado inicial.
+  // El cleanup también reinicia, para que no reaparezca al volver a la pantalla.
+  useEffect(() => {
+    if (!stampDone) return;
+
+    const reset = () => {
+      setStampDone(false);
+      setStampKey((key) => key + 1);
+    };
+    const timeout = setTimeout(reset, 4000);
+
+    return () => {
+      clearTimeout(timeout);
+      reset();
+    };
+  }, [stampDone]);
 
   return (
     <>
@@ -40,10 +59,12 @@ export function StaffConsole({ businessId, reward }: { businessId: string; rewar
 
       {mode === "stamp" ? (
         <IssuedQr
+          key={stampKey}
           businessId={businessId}
           purpose="stamp"
           generateLabel="Generar QR de sello"
           consumedTitle="¡Sello entregado!"
+          onConsumed={() => setStampDone(true)}
         />
       ) : (
         <RedeemValidator businessId={businessId} reward={reward} />
@@ -55,6 +76,18 @@ export function StaffConsole({ businessId, reward }: { businessId: string; rewar
 function RedeemValidator({ businessId, reward }: { businessId: string; reward: string }) {
   const [step, setStep] = useState<"idle" | "scanning" | "sending">("idle");
   const [result, setResult] = useState<QrResult | null>(null);
+
+  useEffect(() => {
+    if (result?.tone !== "success") return;
+
+    const clear = () => setResult((current) => (current === result ? null : current));
+    const timeout = setTimeout(clear, 4000);
+
+    return () => {
+      clearTimeout(timeout);
+      clear();
+    };
+  }, [result]);
 
   async function validate(value: string): Promise<QrResult> {
     if (!isQrToken(value)) return NOT_OUR_QR;
