@@ -9,6 +9,7 @@
   /* Marca por defecto; cada local la reemplaza en su contenedor. */
   --brand: #1f2937;
   --on-brand: #ffffff;
+  --brand-shade: #000000;
 }
 
 @theme inline {

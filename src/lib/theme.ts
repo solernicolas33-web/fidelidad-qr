@@ -35,8 +35,12 @@ export function brandStyle(color: string): CSSProperties {
   const brand = HEX_PATTERN.test(color) ? color : FALLBACK_BRAND;
   const luminance = relativeLuminance(brand);
 
+  const light = contrast(luminance, 1) >= contrast(luminance, 0);
+
   return {
     "--brand": brand,
-    "--on-brand": contrast(luminance, 1) >= contrast(luminance, 0) ? "#ffffff" : "#000000",
+    "--on-brand": light ? "#ffffff" : "#000000",
+    // Hacia donde degradar la marca sin perder contraste con el texto.
+    "--brand-shade": light ? "#000000" : "#ffffff",
   } as CSSProperties;
 }

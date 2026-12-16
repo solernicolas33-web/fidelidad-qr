@@ -90,35 +90,63 @@ export async function requireStaffAccess(slug: string, allowed: readonly StaffRo
   return { business };
 }
 
-/** Tarjeta propia del usuario en el local, con sus ofertas; si no tiene, 404. */
+/** Tarjeta propia del usuario en el local, con sus datos y ofertas; si no tiene, 404. */
 export async function requireOwnCard(slug: string) {
   const userId = await requireUserId();
   const { supabase, business } = await findBusiness(slug);
 
   const { data: card, error } = await supabase
     .from("cards")
-    .select("current_stamps, stamps_target, total_redeemed")
+    .select("id, current_stamps, stamps_target, total_redeemed")
     .eq("business_id", business.id)
     .eq("customer_id", userId)
-    .maybeSingle<{ current_stamps: number; stamps_target: number; total_redeemed: number }>();
+    .maybeSingle<{
+      id: string;
+      current_stamps: number;
+      stamps_target: number;
+      total_redeemed: number;
+    }>();
 
   if (error) throw new Error(`No se pudo cargar la tarjeta (${error.code}).`);
   if (!card) notFound();
 
   // El personal ve todas las ofertas por RLS: acá se filtran como cliente.
   const segment = card.current_stamps >= card.stamps_target ? "reward_ready" : "in_progress";
-  const offers = await supabase
-    .from("offers")
-    .select("id, title, body, target_segment, active")
-    .eq("business_id", business.id)
-    .eq("active", true)
-    .in("target_segment", ["all", segment])
-    .order("created_at", { ascending: false })
-    .overrideTypes<Offer[], { merge: false }>();
+  const [offers, profile, lastEntry, claims] = await Promise.all([
+    supabase
+      .from("offers")
+      .select("id, title, body, target_segment, active")
+      .eq("business_id", business.id)
+      .eq("active", true)
+      .in("target_segment", ["all", segment])
+      .order("created_at", { ascending: false })
+      .overrideTypes<Offer[], { merge: false }>(),
+    supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
+    // Por tarjeta: al personal RLS le muestra el historial de todo el local.
+    supabase
+      .from("ledger")
+      .select("created_at")
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ created_at: string }>(),
+    supabase.auth.getClaims(),
+  ]);
 
   if (offers.error) throw new Error(`No se pudieron cargar las ofertas (${offers.error.code}).`);
+  const memberError = profile.error ?? lastEntry.error;
+  if (memberError) throw new Error(`No se pudieron cargar tus datos (${memberError.code}).`);
 
-  return { business, card, offers: offers.data ?? [] };
+  return {
+    business,
+    card,
+    offers: offers.data ?? [],
+    member: {
+      name: (profile.data?.full_name as string | null | undefined) ?? null,
+      email: claims.data?.claims.email ?? null,
+      lastVisit: lastEntry.data?.created_at ?? null,
+    },
+  };
 }
 
 /** Datos del panel del dueño: local, equipo y ofertas. */
