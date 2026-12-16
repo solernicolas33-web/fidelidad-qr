@@ -6,13 +6,14 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react
 
 import { ResultBanner } from "@/components/qr/result-banner";
 import { primaryButton, secondaryButton } from "@/components/ui";
-import { NO_CONNECTION, qrError, type QrResult } from "@/lib/qr/messages";
+import { NO_CONNECTION, qrError, stampsLabel, type QrResult } from "@/lib/qr/messages";
 import { QR_LIFETIME_MS } from "@/lib/qr/token";
 import { createClient } from "@/lib/supabase/client";
 
 type State =
-  | { step: "idle" | "loading" | "consumed" | "expired" | "replaced" }
-  | { step: "active"; token: string; image: string; deadline: number }
+  | { step: "idle" | "loading" | "expired" | "replaced" }
+  | { step: "active"; token: string; image: string; deadline: number; stamps: number }
+  | { step: "consumed"; stamps: number }
   | { step: "error"; result: QrResult };
 
 function subscribeToConnection(onChange: () => void) {
@@ -33,12 +34,15 @@ export function IssuedQr({
   purpose,
   generateLabel,
   consumedTitle,
+  stampsCount = 1,
   onConsumed,
 }: {
   businessId: string;
   purpose: "stamp" | "redeem";
   generateLabel: string;
-  consumedTitle: string;
+  consumedTitle: string | ((stamps: number) => string);
+  /** Sellos que entrega el próximo QR. Solo aplica a `stamp`. */
+  stampsCount?: number;
   onConsumed?: () => void;
 }) {
   const [state, setState] = useState<State>({ step: "idle" });
@@ -51,6 +55,7 @@ export function IssuedQr({
 
   async function generate() {
     setState({ step: "loading" });
+    const stamps = stampsCount;
     // Se cuenta desde antes de pedirlo: nunca muestra más tiempo del que queda,
     // aunque el reloj del dispositivo esté mal.
     const deadline = Date.now() + QR_LIFETIME_MS;
@@ -59,6 +64,7 @@ export function IssuedQr({
       const { data, error } = await createClient().rpc("issue_qr_token", {
         p_business_id: businessId,
         p_purpose: purpose,
+        ...(purpose === "stamp" && { p_stamps_count: stamps }),
       });
       const row = (data as { status: string; token: string | null }[] | null)?.[0];
       if (error || !row) return setState({ step: "error", result: NO_CONNECTION });
@@ -72,19 +78,20 @@ export function IssuedQr({
         color: { dark: "#000000", light: "#ffffff" },
       });
       setNow(Date.now());
-      setState({ step: "active", token: row.token, image, deadline });
+      setState({ step: "active", token: row.token, image, deadline, stamps });
     } catch {
       setState({ step: "error", result: NO_CONNECTION });
     }
   }
 
-  const consumed = useEffectEvent(() => {
-    setState({ step: "consumed" });
+  const consumed = useEffectEvent((stamps: number) => {
+    setState({ step: "consumed", stamps });
     onConsumed?.();
   });
 
   const token = state.step === "active" ? state.token : null;
   const deadline = state.step === "active" ? state.deadline : 0;
+  const issuedStamps = state.step === "active" ? state.stamps : 1;
 
   useEffect(() => {
     if (!token) return;
@@ -106,7 +113,7 @@ export function IssuedQr({
       if (!active) return;
 
       const status = (data as { status: string }[] | null)?.[0]?.status;
-      if (status === "consumed") consumed();
+      if (status === "consumed") consumed(issuedStamps);
       else if (status === "revoked") setState({ step: "replaced" });
       else if (status === "expired" || finished) setState({ step: "expired" });
     };
@@ -116,13 +123,30 @@ export function IssuedQr({
       active = false;
       window.clearInterval(interval);
     };
-  }, [token, deadline]);
+  }, [token, deadline, issuedStamps]);
+
+  // La confirmación se oculta sola; el cleanup evita que reaparezca al volver.
+  // Si mientras tanto se pidió otro QR, el estado ya es otro y no se toca.
+  useEffect(() => {
+    if (state.step !== "consumed") return;
+
+    const clear = () => setState((current) => (current === state ? { step: "idle" } : current));
+    const timeout = setTimeout(clear, 4000);
+
+    return () => {
+      clearTimeout(timeout);
+      clear();
+    };
+  }, [state]);
 
   if (state.step === "active") {
     const seconds = Math.min(60, Math.max(0, Math.ceil((state.deadline - now) / 1000)));
 
     return (
       <div className="space-y-3">
+        {purpose === "stamp" && (
+          <p className="text-center text-2xl font-bold">QR por {stampsLabel(state.stamps)}</p>
+        )}
         {online && seconds > 0 ? (
           <>
             {/* Siempre oscuro sobre blanco, sea cual sea la marca. */}
@@ -159,7 +183,9 @@ export function IssuedQr({
         )}
 
         <button type="button" onClick={generate} className={`${secondaryButton} w-full`}>
-          Generar otro
+          {purpose === "stamp" && stampsCount !== state.stamps
+            ? `Generar otro por ${stampsLabel(stampsCount)}`
+            : "Generar otro"}
         </button>
         {process.env.NODE_ENV !== "production" && (
           <button
@@ -177,7 +203,13 @@ export function IssuedQr({
   return (
     <div className="space-y-3">
       {state.step === "consumed" && (
-        <ResultBanner result={{ tone: "success", title: consumedTitle }} />
+        <ResultBanner
+          result={{
+            tone: "success",
+            title:
+              typeof consumedTitle === "function" ? consumedTitle(state.stamps) : consumedTitle,
+          }}
+        />
       )}
       {state.step === "expired" && <ResultBanner result={qrError("expired")} />}
       {state.step === "replaced" && (

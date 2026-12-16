@@ -6,7 +6,13 @@ import { IssuedQr } from "@/components/qr/issued-qr";
 import { ResultBanner } from "@/components/qr/result-banner";
 import { TokenReader } from "@/components/qr/token-reader";
 import { primaryButton } from "@/components/ui";
-import { NO_CONNECTION, NOT_OUR_QR, qrError, type QrResult } from "@/lib/qr/messages";
+import {
+  NO_CONNECTION,
+  NOT_OUR_QR,
+  qrError,
+  stampsLabel,
+  type QrResult,
+} from "@/lib/qr/messages";
 import { isQrToken } from "@/lib/qr/token";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,25 +23,7 @@ const MODES = [
 
 export function StaffConsole({ businessId, reward }: { businessId: string; reward: string }) {
   const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("stamp");
-  const [stampDone, setStampDone] = useState(false);
-  const [stampKey, setStampKey] = useState(0);
-
-  // La confirmación vive dentro de IssuedQr: cambiar su key lo devuelve al estado inicial.
-  // El cleanup también reinicia, para que no reaparezca al volver a la pantalla.
-  useEffect(() => {
-    if (!stampDone) return;
-
-    const reset = () => {
-      setStampDone(false);
-      setStampKey((key) => key + 1);
-    };
-    const timeout = setTimeout(reset, 4000);
-
-    return () => {
-      clearTimeout(timeout);
-      reset();
-    };
-  }, [stampDone]);
+  const [stamps, setStamps] = useState(1);
 
   return (
     <>
@@ -58,18 +46,73 @@ export function StaffConsole({ businessId, reward }: { businessId: string; rewar
       </div>
 
       {mode === "stamp" ? (
-        <IssuedQr
-          key={stampKey}
-          businessId={businessId}
-          purpose="stamp"
-          generateLabel="Generar QR de sello"
-          consumedTitle="¡Sello entregado!"
-          onConsumed={() => setStampDone(true)}
-        />
+        <>
+          <StampsPicker value={stamps} onChange={setStamps} />
+          <IssuedQr
+            businessId={businessId}
+            purpose="stamp"
+            stampsCount={stamps}
+            generateLabel={`Generar QR por ${stampsLabel(stamps)}`}
+            consumedTitle={(count) =>
+              `¡${stampsLabel(count)} ${count === 1 ? "entregado" : "entregados"}!`
+            }
+            // El próximo cliente arranca en 1, para no regalar sellos sin querer.
+            onConsumed={() => setStamps(1)}
+          />
+        </>
       ) : (
         <RedeemValidator businessId={businessId} reward={reward} />
       )}
     </>
+  );
+}
+
+const MAX_STAMPS = 10;
+const QUICK_STAMPS = [1, 2, 3, 5];
+const pickerButton =
+  "flex min-h-11 items-center justify-center rounded-xl border-2 bg-surface-raised text-lg font-bold disabled:opacity-40";
+
+function StampsPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <fieldset className="mb-4 space-y-2">
+      <legend className="mb-2 font-semibold">Cantidad de sellos</legend>
+      <div className="grid grid-cols-4 gap-2">
+        {QUICK_STAMPS.map((count) => (
+          <button
+            key={count}
+            type="button"
+            aria-pressed={value === count}
+            onClick={() => onChange(count)}
+            className={`${pickerButton} ${value === count ? "border-text" : "border-line text-muted"}`}
+          >
+            {count}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label="Un sello menos"
+          onClick={() => onChange(value - 1)}
+          disabled={value <= 1}
+          className={`${pickerButton} w-14 border-line`}
+        >
+          −
+        </button>
+        <output aria-live="polite" className="flex-1 text-center text-lg font-bold tabular-nums">
+          {stampsLabel(value)}
+        </output>
+        <button
+          type="button"
+          aria-label="Un sello más"
+          onClick={() => onChange(value + 1)}
+          disabled={value >= MAX_STAMPS}
+          className={`${pickerButton} w-14 border-line`}
+        >
+          +
+        </button>
+      </div>
+    </fieldset>
   );
 }
 

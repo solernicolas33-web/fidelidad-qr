@@ -7,11 +7,19 @@ const ERRORS: Record<string, [title: string, detail: string]> = {
   wrong_purpose: ["Ese QR es de sello", "Acá solo se validan canjes de premio."],
   self_issued: ["No podés usar tu propio QR", "Tiene que validarlo otra persona."],
   card_full: ["Tu tarjeta está completa", "Canjeá el premio antes de sumar más sellos."],
+  exceeds_target: [
+    "Son demasiados sellos",
+    "Este QR supera los sellos que te faltan para completar la tarjeta. Pedile al local un QR por menos sellos.",
+  ],
   cooldown: ["Todavía no", "Tiene que pasar un rato entre un sello y otro."],
   not_enough_stamps: ["Faltan sellos", "La tarjeta no está completa."],
   rate_limited: ["Demasiados intentos", "Esperá un minuto y probá de nuevo."],
   forbidden: ["Sin permiso", "Tu cuenta no puede generar este QR."],
 };
+
+export function stampsLabel(count: number): string {
+  return count === 1 ? "1 sello" : `${count} sellos`;
+}
 
 export function qrError(status: string): QrResult {
   const [title, detail] = ERRORS[status] ?? ["No se pudo completar", "Probá de nuevo."];

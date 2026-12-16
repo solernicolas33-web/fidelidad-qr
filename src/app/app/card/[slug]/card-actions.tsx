@@ -8,7 +8,13 @@ import { IssuedQr } from "@/components/qr/issued-qr";
 import { ResultBanner } from "@/components/qr/result-banner";
 import { TokenReader } from "@/components/qr/token-reader";
 import { primaryButton } from "@/components/ui";
-import { NO_CONNECTION, NOT_OUR_QR, qrError, type QrResult } from "@/lib/qr/messages";
+import {
+  NO_CONNECTION,
+  NOT_OUR_QR,
+  qrError,
+  stampsLabel,
+  type QrResult,
+} from "@/lib/qr/messages";
 import { isQrToken } from "@/lib/qr/token";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +23,7 @@ type ConsumeRow = {
   business_id: string | null;
   current_stamps: number | null;
   stamps_target: number | null;
+  stamps_added: number | null;
 };
 
 export function CardActions({ businessId, full }: { businessId: string; full: boolean }) {
@@ -56,9 +63,10 @@ export function CardActions({ businessId, full }: { businessId: string; full: bo
       // El local sale del token: puede no ser el de esta pantalla.
       const other = row.business_id !== businessId;
       setElsewhere(other);
+      const added = `¡Sumaste ${stampsLabel(row.stamps_added ?? 1)}`;
       return {
         tone: "success",
-        title: other ? "Sumaste un sello en otro local" : "¡Sumaste un sello!",
+        title: other ? `${added} en otro local!` : `${added}!`,
         detail: `Ahora tenés ${row.current_stamps} de ${row.stamps_target}.`,
       };
     } catch {
