@@ -276,3 +276,70 @@ export async function createStaffInvite(businessId: string): Promise<InviteResul
   }
   return { ok: true, token: row.token, expiresAt: row.expires_at };
 }
+
+export type ActivityEntry = { id: string; when: string; label: string };
+export type MemberActivity =
+  | {
+      ok: true;
+      summary: { stampsToday: number; redeemsToday: number; stampsTotal: number; redeemsTotal: number };
+      entries: ActivityEntry[];
+      /** Hay más movimientos que los que se listan. */
+      truncated: boolean;
+    }
+  | { ok: false; message: string };
+
+const ACTIVITY_LIMIT = 100;
+// La hora se da formateada desde el servidor, en la zona del local, no la del celular.
+const whenFormat = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+
+/** Solo lectura: resumen y movimientos de `ledger` que autorizó una persona del equipo. */
+export async function getMemberActivity(
+  businessId: string,
+  userId: string,
+): Promise<MemberActivity> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase || typeof userId !== "string" || !UUID.test(userId)) {
+    return { ok: false, message: DENIED };
+  }
+
+  const [summary, entries] = await Promise.all([
+    supabase.rpc("member_activity_summary", { p_business_id: businessId, p_user_id: userId }),
+    supabase
+      .from("ledger")
+      .select("id, type, delta, created_at")
+      .eq("business_id", businessId)
+      .eq("actor_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(ACTIVITY_LIMIT + 1)
+      .overrideTypes<{ id: string; type: "stamp" | "redeem"; delta: number; created_at: string }[], { merge: false }>(),
+  ]);
+
+  const row = (summary.data as Record<string, number | string>[] | null)?.[0];
+  if (summary.error || entries.error || !row) {
+    return { ok: false, message: "No se pudo cargar el historial." };
+  }
+
+  const rows = entries.data ?? [];
+  return {
+    ok: true,
+    summary: {
+      stampsToday: Number(row.stamps_today),
+      redeemsToday: Number(row.redeems_today),
+      stampsTotal: Number(row.stamps_total),
+      redeemsTotal: Number(row.redeems_total),
+    },
+    entries: rows.slice(0, ACTIVITY_LIMIT).map((entry) => ({
+      id: entry.id,
+      when: whenFormat.format(new Date(entry.created_at)),
+      label:
+        entry.type === "redeem"
+          ? "Canje de premio"
+          : `QR por ${entry.delta} ${entry.delta === 1 ? "sello" : "sellos"}`,
+    })),
+    truncated: rows.length > ACTIVITY_LIMIT,
+  };
+}
