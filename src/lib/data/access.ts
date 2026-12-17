@@ -61,7 +61,7 @@ async function findBusiness(slug: string) {
   const { data, error } = await supabase
     .from("businesses")
     .select(
-      `${BUSINESS_COLUMNS}, banner_url, reward_description, stamps_required, stamp_cooldown_minutes`,
+      `${BUSINESS_COLUMNS}, banner_url, menu_image_url, menu_items, reward_description, stamps_required, stamp_cooldown_minutes`,
     )
     .eq("slug", slug)
     .maybeSingle<Business>();

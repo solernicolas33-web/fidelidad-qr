@@ -45,7 +45,15 @@ async function CardView({ params }: Pick<PageProps<"/app/card/[slug]">, "params"
             <OfferList offers={offers} />
           </>
         }
-        menu={<MenuView reward={business.reward_description} offers={offers} />}
+        menu={
+          <MenuView
+            businessId={business.id}
+            reward={business.reward_description}
+            offers={offers}
+            menuUrl={business.menu_image_url}
+            items={business.menu_items}
+          />
+        }
       />
     </BusinessScreen>
   );

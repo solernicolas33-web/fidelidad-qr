@@ -8,6 +8,7 @@ import { STORE_BUCKET } from "@/lib/assets";
 import { inspectImage, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE } from "@/lib/images/inspect";
 import { createClient } from "@/lib/supabase/server";
 import { parseBusiness, parseOffer, UUID } from "@/lib/validation/business";
+import { parseMenuItems } from "@/lib/validation/menu";
 
 // Cada acción es un endpoint público: valida identidad, rol y entrada por su
 // cuenta. RLS y las políticas de Storage lo vuelven a comprobar en la base.
@@ -105,6 +106,102 @@ export async function uploadImage(
   if (old.length) await bucket.remove(old);
 
   return done(kind === "logo" ? "Logo actualizado." : "Banner actualizado.");
+}
+
+export async function uploadMenuFile(
+  businessId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return fail(DENIED);
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Elegí una imagen o un PDF.");
+  if (file.size > MAX_IMAGE_BYTES) return fail("El archivo no puede pesar más de 2 MB.");
+
+  // El tipo sale del contenido, no del nombre ni del `Content-Type` del navegador.
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const isPdf = new TextDecoder("latin1").decode(bytes.subarray(0, 5)) === "%PDF-";
+  const image = isPdf ? null : inspectImage(bytes);
+  if (!isPdf && !image) return fail("Solo se aceptan imágenes PNG, JPEG o WebP, o archivos PDF.");
+  if (image && (image.width > MAX_IMAGE_SIDE || image.height > MAX_IMAGE_SIDE)) {
+    return fail(`La imagen no puede superar ${MAX_IMAGE_SIDE} píxeles por lado.`);
+  }
+
+  const name = `menu-${crypto.randomUUID()}.${image ? image.extension : "pdf"}`;
+  const bucket = supabase.storage.from(STORE_BUCKET);
+  const path = `${businessId}/${name}`;
+  const upload = await bucket.upload(path, bytes, {
+    contentType: image ? image.type : "application/pdf",
+    cacheControl: "31536000",
+  });
+  if (upload.error) return fail("No se pudo subir la carta.");
+
+  const url = bucket.getPublicUrl(path).data.publicUrl;
+  const { data, error } = await supabase
+    .from("businesses")
+    .update({ menu_image_url: url })
+    .eq("id", businessId)
+    .select("id");
+
+  if (error || !data?.length) {
+    await bucket.remove([path]);
+    return fail("No se pudo guardar la carta.");
+  }
+
+  await removeMenuFiles(supabase, businessId, name);
+  return done("Carta actualizada.");
+}
+
+export async function removeMenuFile(businessId: string): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return fail(DENIED);
+
+  const { data, error } = await supabase
+    .from("businesses")
+    .update({ menu_image_url: null })
+    .eq("id", businessId)
+    .select("id");
+
+  if (error || !data?.length) return fail("No se pudo quitar la carta.");
+  await removeMenuFiles(supabase, businessId, null);
+  return done("Carta quitada.");
+}
+
+export async function saveMenuItems(
+  businessId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const supabase = await ownerClient(businessId);
+  if (!supabase) return fail(DENIED);
+
+  const input = parseMenuItems(formData);
+  if (!("data" in input)) return fail(input.error);
+
+  const { data, error } = await supabase
+    .from("businesses")
+    .update({ menu_items: input.data })
+    .eq("id", businessId)
+    .select("id");
+
+  if (error || !data?.length) return fail("No se pudieron guardar los ítems.");
+  return done("Ítems guardados.");
+}
+
+/** Borra los archivos de carta salvo `keep`. Si falla, solo quedan huérfanos. */
+async function removeMenuFiles(
+  supabase: NonNullable<Awaited<ReturnType<typeof ownerClient>>>,
+  businessId: string,
+  keep: string | null,
+) {
+  const bucket = supabase.storage.from(STORE_BUCKET);
+  const { data: files } = await bucket.list(businessId);
+  const old = (files ?? [])
+    .filter((entry) => entry.name.startsWith("menu-") && entry.name !== keep)
+    .map((entry) => `${businessId}/${entry.name}`);
+  if (old.length) await bucket.remove(old);
 }
 
 export async function removeStaff(businessId: string, membershipId: string): Promise<FormState> {

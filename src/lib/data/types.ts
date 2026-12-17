@@ -20,8 +20,12 @@ export type CustomerCard = {
   business: BusinessSummary & { reward_description: string };
 };
 
+export type MenuItem = { name: string; price?: string; description?: string };
+
 export type Business = BusinessSummary & {
   banner_url: string | null;
+  menu_image_url: string | null;
+  menu_items: MenuItem[];
   reward_description: string;
   stamps_required: number;
   stamp_cooldown_minutes: number;

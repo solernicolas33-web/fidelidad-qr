@@ -7,6 +7,7 @@ import { getOwnerData } from "@/lib/data/access";
 import { BusinessForm } from "./business-form";
 import { ImageUpload } from "./image-upload";
 import { JoinQr } from "./join-qr";
+import { MenuEditor } from "./menu-editor";
 import { Offers } from "./offers";
 import { TeamList } from "./team-list";
 
@@ -44,6 +45,13 @@ async function OwnerView({ params }: Pick<PageProps<"/app/owner/[slug]">, "param
           <ImageUpload businessId={business.id} kind="logo" currentUrl={business.logo_url} />
           <ImageUpload businessId={business.id} kind="banner" currentUrl={business.banner_url} />
         </div>
+      </Section>
+      <Section title="Carta / Menú">
+        <MenuEditor
+          businessId={business.id}
+          menuUrl={business.menu_image_url}
+          items={business.menu_items}
+        />
       </Section>
       <Section title="Equipo">
         <TeamList businessId={business.id} team={team} />
