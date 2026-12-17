@@ -14,11 +14,11 @@ const FLICK_MIN_PX = 30;
 
 type Gesture = { id: number; x: number; y: number; time: number; dx: number; turning: boolean };
 
-const face = "[grid-area:1/1] min-w-0 overflow-hidden rounded-3xl backface-hidden";
+const face = "@container [grid-area:1/1] min-h-0 min-w-0 overflow-hidden rounded-3xl backface-hidden";
 // Safari de iOS y WebViews viejos todavía miran la propiedad con prefijo.
 const faceStyle = { WebkitBackfaceVisibility: "hidden" } as const;
 
-/** Tarjeta que se da vuelta. Las dos caras ocupan la misma celda: mide lo que la más alta. */
+/** Tarjeta que se da vuelta. Las dos caras ocupan la misma celda, con formato de tarjeta de crédito. */
 export function FlipCard({ front, back }: { front: ReactNode; back: ReactNode }) {
   // Grados en reposo, múltiplo de 180. No se normaliza: gira hacia donde va el dedo.
   const [angle, setAngle] = useState(0);
@@ -114,7 +114,7 @@ export function FlipCard({ front, back }: { front: ReactNode; back: ReactNode })
           transform: `rotateY(${angle + (drag ?? 0)}deg)`,
           WebkitTransformStyle: "preserve-3d",
         }}
-        className={`grid transform-3d ${
+        className={`grid aspect-[1.586/1] grid-rows-[minmax(0,1fr)] transform-3d ${
           drag === null
             ? "transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             : "transition-none"
@@ -132,7 +132,7 @@ export function FlipCard({ front, back }: { front: ReactNode; back: ReactNode })
         type="button"
         onClick={() => setAngle((value) => value + (flipped ? -180 : 180))}
         aria-label={flipped ? "Ver frente" : "Ver reverso"}
-        className="absolute top-4 right-3 flex size-11 items-center justify-center rounded-full border border-on-brand/40 bg-brand text-xl text-on-brand"
+        className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full border border-on-brand/40 bg-brand text-xl text-on-brand"
       >
         <span aria-hidden>{flipped ? "↺" : "↻"}</span>
       </button>

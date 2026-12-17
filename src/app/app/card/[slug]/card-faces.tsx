@@ -18,11 +18,15 @@ const dateFormat = new Intl.DateTimeFormat("es-AR", {
 function Header({ business, caption }: { business: Business; caption: string }) {
   return (
     // El margen derecho deja lugar al botón de giro.
-    <div className="flex items-center gap-3 pr-10">
-      <BusinessLogo business={business} />
+    <div className="flex items-center gap-[2.5cqw] pr-[11cqw]">
+      <BusinessLogo business={business} className="size-[10cqw] text-[clamp(12px,4cqw,18px)]" />
       <div className="min-w-0">
-        <p className="text-xs tracking-widest uppercase">{caption}</p>
-        <p className="line-clamp-2 leading-tight font-bold break-words">{business.name}</p>
+        <p className="text-[clamp(9px,2.6cqw,12px)] leading-none tracking-widest uppercase">
+          {caption}
+        </p>
+        <p className="line-clamp-1 text-[clamp(13px,4cqw,18px)] leading-tight font-bold break-words">
+          {business.name}
+        </p>
       </div>
     </div>
   );
@@ -43,21 +47,23 @@ export function CardFront({
 
   return (
     <div
-      className={`flex h-full flex-col rounded-3xl border border-text/15 p-5 text-on-brand shadow-xl ring-1 ring-on-brand/30 ring-inset ${gradient}`}
+      className={`flex h-full flex-col gap-[2cqw] rounded-3xl border border-text/15 p-[4cqw] text-[clamp(11px,3.4cqw,14px)] text-on-brand shadow-xl ring-1 ring-on-brand/30 ring-inset ${gradient}`}
     >
       <Header business={business} caption="Socio" />
-      <h2 className="mt-5 mb-3 text-2xl font-bold tabular-nums">
+      <h2 className="text-[clamp(13px,4.4cqw,20px)] leading-none font-bold tabular-nums">
         {current} de {stampsLabel(target)}
       </h2>
-      <StampGrid current={current} target={target} logoUrl={logo} />
-      <p role="status" className="mt-4 text-center font-semibold">
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <StampGrid current={current} target={target} logoUrl={logo} />
+      </div>
+      <p role="status" className="text-center leading-tight font-semibold">
         {remaining === 0
           ? "¡Tarjeta completa! Lista para canjear"
           : `Te ${remaining === 1 ? "falta" : "faltan"} ${stampsLabel(remaining)} para tu premio`}
       </p>
-      <p className="mt-auto border-t border-dashed border-on-brand/40 pt-3">
-        <span className="block text-xs tracking-widest uppercase">Premio</span>
-        <span className="text-lg font-semibold break-words">{business.reward_description}</span>
+      <p className="line-clamp-1 border-t border-dashed border-on-brand/40 pt-[1.5cqw] leading-tight break-words">
+        <span className="text-[0.8em] tracking-widest uppercase">Premio </span>
+        <span className="font-semibold">{business.reward_description}</span>
       </p>
     </div>
   );
@@ -85,14 +91,23 @@ export function CardBack({
 
   return (
     <div className="flex h-full flex-col rounded-3xl border border-text/15 bg-surface-raised bg-[radial-gradient(color-mix(in_oklab,var(--brand)_22%,transparent)_1.5px,transparent_1.5px)] bg-size-[14px_14px] shadow-xl">
-      <div className={`p-5 text-on-brand ${gradient}`}>
+      <div className={`px-[4cqw] py-[3cqw] text-on-brand ${gradient}`}>
         <Header business={business} caption="Credencial" />
       </div>
-      <dl className="flex flex-1 flex-col justify-center gap-3 p-5">
-        {fields.map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-surface-raised/90 px-3 py-1">
-            <dt className="text-xs tracking-wide text-muted uppercase">{label}</dt>
-            <dd className="font-semibold wrap-anywhere">{value}</dd>
+      <dl className="grid min-h-0 flex-1 grid-cols-2 content-center gap-x-[3cqw] gap-y-[2cqw] p-[4cqw]">
+        {fields.map(([label, value], index) => (
+          <div
+            key={label}
+            className={`min-w-0 rounded-lg bg-surface-raised/90 px-[2cqw] py-[1cqw] ${index < 2 ? "col-span-2" : ""}`}
+          >
+            <dt className="text-[clamp(9px,2.5cqw,11px)] leading-tight tracking-wide text-muted uppercase">
+              {label}
+            </dt>
+            <dd
+              className={`truncate leading-tight font-semibold ${index === 0 ? "text-[clamp(14px,4.6cqw,20px)]" : "text-[clamp(11px,3.4cqw,14px)]"}`}
+            >
+              {value}
+            </dd>
           </div>
         ))}
       </dl>

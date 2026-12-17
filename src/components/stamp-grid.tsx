@@ -41,15 +41,28 @@ export function StampGrid({
   target: number;
   logoUrl: string | null;
 }) {
+  // Columnas según la cantidad, para repartir en filas parejas; el tamaño se mide
+  // contra el ancho de la tarjeta (`cqw`) y baja a medida que hay más filas.
+  const cols = target <= 6 ? Math.max(1, target) : target <= 10 ? Math.ceil(target / 2) : 6;
+  const rows = Math.ceil(target / cols);
+  const size = rows === 1 ? 13.5 : rows === 2 ? 11 : 8;
+
   return (
-    <ol aria-label={`${current} de ${target} sellos`} className="grid grid-cols-5 gap-2.5">
+    <ol
+      aria-label={`${current} de ${target} sellos`}
+      style={{
+        gridTemplateColumns: `repeat(${cols}, ${size}cqw)`,
+        gap: `${rows === 1 ? 2 : 1.6}cqw`,
+      }}
+      className="grid justify-center"
+    >
       {Array.from({ length: target }, (_, index) => {
         const filled = index < current;
         const prize = index === target - 1;
         return (
           <li key={index} aria-hidden className="relative aspect-square">
             <span
-              className={`absolute inset-0 flex items-center justify-center rounded-full border-2 border-dashed border-on-brand/50 text-sm font-semibold ${prize ? "bg-on-brand/15" : ""}`}
+              className={`absolute inset-0 flex items-center justify-center rounded-full border-2 border-dashed border-on-brand/50 text-[clamp(10px,3.4cqw,14px)] font-semibold ${prize ? "bg-on-brand/15" : ""}`}
             >
               {prize ? <GiftIcon /> : index + 1}
             </span>
